@@ -24,7 +24,7 @@ upstream.download(tree, lock, jobs)
 upstream.run('make', f'-j{jobs}', 'V=s', cwd=tree)
 image, = (tree/'bin/targets').rglob('kernel.payload')
 fs = image.with_name('root.squashfs')
-if not 0 < image.stat().st_size <= 2560*1024-32 or not 0 < fs.stat().st_size <= 4992*1024:
+if not 0 < image.stat().st_size <= 2560*1024-32 or not 0 < fs.stat().st_size <= 4992*1024-2:
     sys.exit(f"size mismatch {image.stat().st_size} + {fs.stat().st_size}")
 import subprocess
 extracted=subprocess.check_output(['unsquashfs','-cat',str(fs),'diag-init'])

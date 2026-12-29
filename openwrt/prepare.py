@@ -70,3 +70,18 @@ init = dst/target/'base-files/diag-init'
 init.parent.mkdir(parents=True,exist_ok=True)
 init.write_bytes((root/'diag-init').read_bytes())
 init.chmod(0o755)
+# The V1 stock SquashFS superblock uses the little-endian "nice" magic.
+patch = dst/target/'patches-4.14/950-4g03-squashfs.patch'
+patch.parent.mkdir(parents=True,exist_ok=True)
+patch.write_text("""--- a/fs/squashfs/super.c
++++ b/fs/squashfs/super.c
+@@ -122,5 +122,8 @@
+ \t/* Check it is a SQUASHFS superblock */
+ \tsb->s_magic = le32_to_cpu(sblk->s_magic);
++\t/* Tenda 4G03 V1 SquashFS tag. Keep the standard filesystem type. */
++\tif (sb->s_magic == 0x6563696e)
++\t\tsb->s_magic = SQUASHFS_MAGIC;
+ \tif (sb->s_magic != SQUASHFS_MAGIC) {
+ \t\tif (!silent)
+ \t\t\tERROR("Can't find a SQUASHFS superblock on %pg\\n",
+""")
