@@ -21,7 +21,7 @@ edit('build.config', [
 edit(target/'rtl8197f/config-4.14', [
     # Stock /proc/wlan0/mib_rf reports rfe_type 2 (on-chip PA and LNA).
     ('^CONFIG_SOC_RFE_TYPE_1=y$', '# CONFIG_SOC_RFE_TYPE_1 is not set'),
-    ('^# CONFIG_SOC_RFE_TYPE_2 is not set$', 'CONFIG_SOC_RFE_TYPE_2=y'),
+    ('^# CONFIG_SOC_RFE_TYPE_2 is not set$', 'CONFIG_SOC_RFE_TYPE_2=y\n# CONFIG_RF_DPK_SETTING_SUPPORT is not set'),
     ('^CONFIG_SOC_EXT_PA=y$', '# CONFIG_SOC_EXT_PA is not set'),
     ('^CONFIG_SOC_EXT_LNA=y$', '# CONFIG_SOC_EXT_LNA is not set'),
     ('^CONFIG_CMDLINE=.*$',f'CONFIG_CMDLINE="{cmd}"'),
