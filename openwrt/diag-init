@@ -1,10 +1,22 @@
 #!/bin/sh
 # Minimal PID 1. No overlay, vendor startup, network shell or WAN.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-mount -t proc proc /proc
-mount -t sysfs sysfs /sys
-mount -t tmpfs tmpfs /tmp
-mkdir -p /tmp/boot-status /var/run
+halt_init() {
+    echo "Cannot initialize $1" >/dev/console
+    while :; do sleep 60; done
+}
+mount -t proc proc /proc || halt_init proc
+mount -t sysfs sysfs /sys || halt_init sysfs
+# This image skips procd and has no devtmpfs. Populate volatile /dev first.
+mount -t tmpfs -o mode=0755,nosuid,size=128k tmpfs /dev || halt_init dev
+mknod -m 600 /dev/console c 5 1 || halt_init console
+mknod -m 666 /dev/null c 1 3 || halt_init null
+mknod -m 666 /dev/zero c 1 5 || halt_init zero
+mknod -m 666 /dev/random c 1 8 || halt_init random
+mknod -m 666 /dev/urandom c 1 9 || halt_init urandom
+[ -c /dev/null ] && [ -c /dev/urandom ] || halt_init devices
+mount -t tmpfs tmpfs /tmp || halt_init tmp
+mkdir -p /tmp/boot-status /var/run || halt_init runtime
 ifconfig lo 127.0.0.1 up
 stop_ap() {
     ifconfig wlan0 down

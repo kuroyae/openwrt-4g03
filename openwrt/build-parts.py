@@ -30,6 +30,13 @@ import subprocess
 extracted=subprocess.check_output(['unsquashfs','-cat',str(fs),'diag-init'])
 if extracted != init.read_bytes():
     sys.exit("unexpected init")
+files = set(subprocess.check_output(['unsquashfs','-ls',str(fs)],text=True).splitlines())
+for name in ('bin/mknod','bin/mount','bin/busybox','sbin/ifconfig','sbin/insmod',
+             'usr/sbin/iwpriv','usr/sbin/dnsmasq','usr/sbin/uhttpd','lib/modules/4.14.275/rtl8192cd.ko'):
+    if 'squashfs-root/'+name not in files:
+        sys.exit('Missing runtime dependency '+name)
+if not extracted.index(b'/dev/null c 1 3') < extracted.index(b'dnsmasq -C /dev/null'):
+    sys.exit('Initialize /dev before DHCP')
 kernel, = (tree/'build_dir').glob('target-*/linux-rtkmipsel*/linux-4.14.*/.config')
 cmd = next(line for line in kernel.read_text().splitlines() if line.startswith('CONFIG_CMDLINE='))
 if not all(x in cmd for x in ('TENDA4G03','ttyS0,115200','init=/diag-init','root=/dev/mtdblock2','4992k(rootfs)ro')):
