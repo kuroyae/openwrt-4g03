@@ -1,0 +1,8 @@
+*.key
+*.cms
+__pycache__/
+openwrt/ref/
+openwrt/diagnostic/
+openwrt/cache/
+openwrt/output/
+*.log

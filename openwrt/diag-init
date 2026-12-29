@@ -1,0 +1,43 @@
+#!/bin/sh
+# Minimal PID 1. No overlay, vendor startup, network shell or WAN.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mkdir -p /tmp/boot-status /var/run
+ifconfig lo 127.0.0.1 up
+stop_ap() {
+    ifconfig wlan0 down
+    echo 'WLAN diagnostic stopped' >/dev/console
+    while :; do sleep 60; done
+}
+insmod /lib/modules/$(uname -r)/rtl8192cd.ko || stop_ap
+i=0
+while [ ! -d /sys/class/net/wlan0 ]; do
+    i=$((i+1))
+    [ "$i" -lt 20 ] || stop_ap
+    sleep 1
+done
+ifconfig wlan0 down || stop_ap
+ifconfig wlan0 hw ether 02:47:03:24:77:01 || stop_ap
+for setting in ssid=Tenda-OpenWrt-Test band=11 disable_txpwrlmt=0 channel=6 \
+    use40M=0 2ndchoffset=0 opmode=16 hiddenAP=0 authtype=0 psk_enable=2 \
+    encmode=4 802_1x=1 default_port=0 wpa_cipher=8 wpa2_cipher=8 \
+    passphrase=__TEMP_PSK__; do
+    iwpriv wlan0 set_mib "$setting" || stop_ap
+done
+unset setting
+ifconfig wlan0 192.168.77.1 netmask 255.255.255.0 up || stop_ap
+dnsmasq -C /dev/null --port=0 --interface=wlan0 --bind-interfaces \
+    --dhcp-range=192.168.77.10,192.168.77.30,255.255.255.0,10m \
+    --dhcp-option=3 --dhcp-option=6 --dhcp-leasefile=/tmp/leases \
+    --pid-file=/tmp/dnsmasq.pid --log-facility=/tmp/dhcp.log || stop_ap
+cat > /tmp/boot-status/index.html <<HTML
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenda 4G03</title><style>body{background:#10212c;color:white;font:18px system-ui;margin:10vw}h1{color:#83e1bc}</style>
+<h1>Wi-Fi đang hoạt động</h1><p>Tenda 4G03 · OpenWrt RAM test</p>
+<p>Linux $(uname -r) · 2,4 GHz · Kênh 6</p><p>Mạng thử nghiệm không có Internet.</p>
+HTML
+while :; do
+    /usr/sbin/uhttpd -f -p 192.168.77.1:80 -h /tmp/boot-status
+    sleep 5
+done

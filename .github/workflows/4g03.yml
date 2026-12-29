@@ -1,0 +1,60 @@
+name: Tenda 4G03 WLAN RAM diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['openwrt/**', '.github/workflows/4g03.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      REF: 201b0e1782b030159fc82b6c1b2eacaec5bb46c7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare pinned upstream and 4G03 overlay
+        working-directory: openwrt
+        run: |
+          git init ref
+          git -C ref fetch --depth=1 https://github.com/sowarden/hh71vm-openwrt.git "$REF"
+          git -C ref checkout --detach "$REF"
+          python3 prepare.py
+          cp -a diagnostic/. ref/openwrt-feed/
+          mkdir output
+          docker build --build-arg "BUILD_UID=$(id -u)" --build-arg "BUILD_GID=$(id -g)" \
+            -t rtl-builder ref/autobuild
+      - uses: actions/cache@v4
+        with:
+          path: openwrt/cache
+          key: rtl8197f-${{ env.REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: rtl8197f-${{ env.REF }}-
+      - name: Compile initramfs
+        working-directory: openwrt
+        run: |
+          mkdir -p cache/ccache/tmp cache/downloads
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges \
+            -v "$PWD/output:/output" -v "$PWD/cache:/cache" \
+            --entrypoint sh rtl-builder -ec '
+              for d in /cache/ccache/tmp /cache/downloads /output; do
+                probe=$(mktemp "$d/.probe.XXXXXX")
+                unlink "$probe"
+              done
+            '
+          docker run --rm --init --cap-drop=ALL --security-opt=no-new-privileges \
+            -v "$PWD/ref:/src:ro" -v "$PWD/build-ram.py:/work/diagnostic.py:ro" \
+            -v "$PWD/hh71vm-feed.pub:/work/hh71vm-feed.pub:ro" \
+            -v "$PWD/output:/output" -v "$PWD/cache:/cache" \
+            --entrypoint python3 rtl-builder -u /work/diagnostic.py "$REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            >build.log 2>&1 || { sed -E 's/[a-f0-9]{24}/[redacted]/g' build.log | tail -45; exit 1; }
+          (cd output && sha256sum -c SHA256SUMS)
+          tar -C output -cf - . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out wlan.tar.cms recipient.pem
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: 4g03-wlan-ram-DO-NOT-FLASH
+          path: openwrt/wlan.tar.cms
+          if-no-files-found: error
+          retention-days: 14
