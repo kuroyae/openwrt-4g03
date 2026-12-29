@@ -3,6 +3,7 @@
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
 mkdir -p /tmp/boot-status /var/run
 ifconfig lo 127.0.0.1 up
 stop_ap() {
@@ -34,7 +35,7 @@ dnsmasq -C /dev/null --port=0 --interface=wlan0 --bind-interfaces \
 cat > /tmp/boot-status/index.html <<HTML
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tenda 4G03</title><style>body{background:#10212c;color:white;font:18px system-ui;margin:10vw}h1{color:#83e1bc}</style>
-<h1>Wi-Fi đang hoạt động</h1><p>Tenda 4G03 · OpenWrt RAM test</p>
+<h1>Wi-Fi đang hoạt động</h1><p>Tenda 4G03 · OpenWrt WLAN test</p>
 <p>Linux $(uname -r) · 2,4 GHz · Kênh 6</p><p>Mạng thử nghiệm không có Internet.</p>
 HTML
 while :; do

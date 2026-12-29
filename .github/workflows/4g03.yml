@@ -1,7 +1,7 @@
-name: Tenda 4G03 WLAN RAM diagnostic
+name: Tenda 4G03 WLAN components
 on:
   push:
-    branches: [main]
+    branches: [web-components]
     paths: ['openwrt/**', '.github/workflows/4g03.yml']
   workflow_dispatch:
 permissions:
@@ -32,7 +32,7 @@ jobs:
           path: openwrt/cache
           key: rtl8197f-${{ env.REF }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: rtl8197f-${{ env.REF }}-
-      - name: Compile initramfs
+      - name: Compile components
         working-directory: openwrt
         run: |
           mkdir -p cache/ccache/tmp cache/downloads
@@ -45,7 +45,7 @@ jobs:
               done
             '
           docker run --rm --init --cap-drop=ALL --security-opt=no-new-privileges \
-            -v "$PWD/ref:/src:ro" -v "$PWD/build-ram.py:/work/diagnostic.py:ro" \
+            -v "$PWD/ref:/src:ro" -v "$PWD/build-parts.py:/work/diagnostic.py:ro" \
             -v "$PWD/hh71vm-feed.pub:/work/hh71vm-feed.pub:ro" \
             -v "$PWD/output:/output" -v "$PWD/cache:/cache" \
             --entrypoint python3 rtl-builder -u /work/diagnostic.py "$REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
@@ -54,7 +54,7 @@ jobs:
           tar -C output -cf - . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out wlan.tar.cms recipient.pem
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: 4g03-wlan-ram-DO-NOT-FLASH
+          name: 4g03-components-DO-NOT-FLASH
           path: openwrt/wlan.tar.cms
           if-no-files-found: error
           retention-days: 14

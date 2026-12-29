@@ -1,11 +1,11 @@
-"""Generate an experimental RAM-only WLAN diagnostic overlay for the 4G03."""
+"""Generate an experimental split WLAN diagnostic overlay for the 4G03."""
 from pathlib import Path
 import re
 root = Path(__file__).resolve().parent
 src = root/'ref/openwrt-feed'
 dst = root/'diagnostic'
 target = Path('target/linux/rtkmipsel')
-cmd = 'board=TENDA4G03 console=ttyS0,115200 rdinit=/diag-init mtdparts=m25p80:8192k(stock)ro'
+cmd = 'board=TENDA4G03 console=ttyS0,115200 init=/diag-init root=/dev/mtdblock2 rootfstype=squashfs ro mtdparts=m25p80:192k(reserved)ro,2560k(kernel)ro,4992k(rootfs)ro,448k(data)ro'
 def edit(path, changes):
     data = (src/path).read_text()
     for pattern,value in changes:
@@ -16,7 +16,7 @@ def edit(path, changes):
     p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(data)
 edit('build.config', [
-    ('^CONFIG_TARGET_ROOTFS_SQUASHFS=y$', '# CONFIG_TARGET_ROOTFS_SQUASHFS is not set'),
+    ('^CONFIG_TARGET_ROOTFS_INITRAMFS=y$', '# CONFIG_TARGET_ROOTFS_INITRAMFS is not set'),
 ])
 edit(target/'rtl8197f/config-4.14', [
     ('^CONFIG_CMDLINE=.*$',f'CONFIG_CMDLINE="{cmd}"'),
@@ -30,35 +30,32 @@ mk=target/'image/Makefile'
 data=(src/mk).read_text()
 def block(name):
     return re.search(r'^define '+re.escape(name)+r'\n.*?^endef$',data,re.M|re.S)[0]
-recipe = """# Tenda 4G03 experimental WLAN initramfs only. No flash recipes.
+recipe = """# Experimental 4G03 components only. No updater or combined image.
 include $(TOPDIR)/rules.mk
 include $(INCLUDE_DIR)/image.mk
 
-ifndef CONFIG_TARGET_ROOTFS_INITRAMFS
-$(error initramfs required)
+ifndef CONFIG_TARGET_ROOTFS_SQUASHFS
+$(error squashfs required)
 endif
-ifdef CONFIG_TARGET_ROOTFS_SQUASHFS
-$(error flash images disabled)
-endif
-LZMA_TEXT_START := 0x82000000
+FLASH_TEXT_START := 0x80A00000
 KERNEL_LOADADDR := 0x80000000
-RAMFS_MAX_SIZE := 25165824
 KERNEL_CMDLINE := """+cmd+"""
 LOADER_MAKE := $(NO_TRACE_MAKE) -C lzma-loader KDIR=$(KDIR) LINUX_DIR=$(LINUX_DIR)
 
 """
-for name in ['test','filesize','Build/Clean','Image/BuildLoader','Image/Prepare/initramfs']:
+for name in ['Build/Clean','Image/BuildLoader','Image/Prepare/flash']:
     recipe += block(name)+'\n\n'
 recipe += """define Image/Prepare
-	$(call Image/Prepare/initramfs)
+	$(call Image/Prepare/flash)
 endef
 
-define Image/Build/Initramfs
-	$(CP) $(KDIR)/loader-$(SUBTARGET)-hh71vm-ramfs.bin \\
-		$(BIN_DIR)/$(IMG_PREFIX)-4g03-wlan-ram.bin
+define Image/Build/squashfs
+	$(CP) $(KDIR)/loader-$(SUBTARGET)-hh71vm-flash.bin $(BIN_DIR)/kernel.payload
+	$(CP) $(KDIR)/root.squashfs $(BIN_DIR)/root.squashfs
 endef
 
 define Image/Build
+	$(call Image/Build/$(1),$(1))
 endef
 
 $(eval $(call BuildImage))
