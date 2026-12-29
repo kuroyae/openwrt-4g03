@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parent
 src = root/'ref/openwrt-feed'
 dst = root/'diagnostic'
 target = Path('target/linux/rtkmipsel')
-cmd = 'board=TENDA4G03 console=ttyS0,115200 init=/diag-init root=/dev/mtdblock2 rootfstype=squashfs ro mtdparts=m25p80:192k(reserved)ro,2560k(kernel)ro,4992k(rootfs)ro,448k(data)ro'
+cmd = 'board=TENDA4G03 console=ttyS0,115200 init=/diag-init root=/dev/mtdblock2 rootfstype=squashfs ro mtdparts=m25p80:192k(reserved)ro,2560k(kernel),4992k(rootfs),448k(data)ro'
 def edit(path, changes):
     data = (src/path).read_text()
     for pattern,value in changes:

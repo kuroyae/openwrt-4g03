@@ -44,7 +44,7 @@ forbidden = {'CONFIG_SOC_RFE_TYPE_1=y','CONFIG_SOC_EXT_PA=y','CONFIG_SOC_EXT_LNA
 if required - resolved or forbidden & resolved:
     sys.exit(f'Radio mismatch: missing {required-resolved}, unexpected {forbidden & resolved}')
 cmd = next(line for line in kernel.read_text().splitlines() if line.startswith('CONFIG_CMDLINE='))
-if not all(x in cmd for x in ('TENDA4G03','ttyS0,115200','init=/diag-init','root=/dev/mtdblock2','4992k(rootfs)ro')):
+if not all(x in cmd for x in ('TENDA4G03','ttyS0,115200','init=/diag-init','root=/dev/mtdblock2','192k(reserved)ro,2560k(kernel),4992k(rootfs),448k(data)ro')):
     sys.exit('Unexpected kernel command line: '+cmd)
 if not 0 < image.stat().st_size < 24*1024*1024:
     sys.exit('Unexpected image size')
